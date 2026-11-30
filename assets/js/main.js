@@ -98,9 +98,52 @@
   });
 
   /**
-   * Initiate Pure Counter
+   * Restart counters whenever the stats section enters the viewport
    */
-  new PureCounter();
+  const statsSection = document.querySelector('#stats');
+
+  if (statsSection) {
+    const counters = statsSection.querySelectorAll('.purecounter');
+    const animationFrames = new Map();
+
+    const animateCounter = (counter) => {
+      const previousFrame = animationFrames.get(counter);
+      if (previousFrame) {
+        cancelAnimationFrame(previousFrame);
+      }
+
+      const start = Number(counter.dataset.purecounterStart) || 0;
+      const end = Number(counter.dataset.purecounterEnd) || 0;
+      const duration = (Number(counter.dataset.purecounterDuration) || 1) * 1000;
+      const startedAt = performance.now();
+
+      counter.textContent = start;
+
+      const updateCounter = (now) => {
+        const progress = Math.min((now - startedAt) / duration, 1);
+        const easedProgress = 1 - Math.pow(1 - progress, 3);
+        counter.textContent = Math.round(start + (end - start) * easedProgress);
+
+        if (progress < 1) {
+          animationFrames.set(counter, requestAnimationFrame(updateCounter));
+        } else {
+          animationFrames.delete(counter);
+        }
+      };
+
+      animationFrames.set(counter, requestAnimationFrame(updateCounter));
+    };
+
+    const statsObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          counters.forEach((counter) => animateCounter(counter));
+        }
+      });
+    }, { threshold: 0.35 });
+
+    statsObserver.observe(statsSection);
+  }
 
   /**
    * Init isotope layout and filters
